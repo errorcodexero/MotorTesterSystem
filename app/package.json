@@ -1,12 +1,14 @@
 {
   "name": "motor-tester-app",
   "version": "0.0.0",
+  "main": "dist-electron/main.js",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
-    "build": "ng build",
+    "build": "ng build --base-href ./",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "test:electron": "npm run electron:compile && node --test electron/tests/networktables.test.cjs",
     "electron:compile": "tsc -p electron/tsconfig.json",
     "electron": "npm run build && npm run electron:compile && electron .",
     "electron:dev": "concurrently -k \"npm run start\" \"wait-on http://localhost:4200 && npm run electron:compile && electron . --dev\""
@@ -20,8 +22,8 @@
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "@msgpack/msgpack": "^3.1.3",
     "electron": "^45.8.3",
-    "ntcore-ts-client": "^3.1.3",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
@@ -30,11 +32,13 @@
     "@angular/cli": "^22.3.2",
     "@angular/compiler-cli": "^22.3.0",
     "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
     "concurrently": "^10.1.0",
     "jsdom": "^31.0.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",
     "vitest": "^5.0.0",
-    "wait-on": "^9.5.1"
+    "wait-on": "^9.5.1",
+    "ws": "^8.23.4"
   }
 }

@@ -37,6 +37,46 @@
           }
         }
       }
+    },
+    {
+      "label": "Motor Tester: Build Angular for debugging",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "node_modules\\@angular\\cli\\bin\\ng.js",
+        "build",
+        "--configuration",
+        "development",
+        "--base-href",
+        "./"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Motor Tester: Compile Electron for debugging",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "node_modules\\typescript\\bin\\tsc",
+        "-p",
+        "electron\\tsconfig.json",
+        "--sourceMap"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": "$tsc"
+    },
+    {
+      "label": "Motor Tester: Build for debugging",
+      "dependsOn": [
+        "Motor Tester: Build Angular for debugging",
+        "Motor Tester: Compile Electron for debugging"
+      ],
+      "problemMatcher": []
     }
   ]
 }

@@ -1,0 +1,45 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Motor Tester: Build Angular for debugging",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "node_modules/@angular/cli/bin/ng.js",
+        "build",
+        "--configuration",
+        "development",
+        "--base-href",
+        "./"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}\\app"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Motor Tester: Compile Electron for debugging",
+      "type": "process",
+      "command": "node",
+      "args": [
+        "node_modules/typescript/bin/tsc",
+        "-p",
+        "electron/tsconfig.json",
+        "--sourceMap"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}\\app"
+      },
+      "problemMatcher": "$tsc"
+    },
+    {
+      "label": "Motor Tester: Build for debugging",
+      "dependsOn": [
+        "Motor Tester: Build Angular for debugging",
+        "Motor Tester: Compile Electron for debugging"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}

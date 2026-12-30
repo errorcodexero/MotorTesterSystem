@@ -21,10 +21,7 @@ public class StoreDataCommand extends InstantCommand {
   }
 
   public StoreDataCommand(
-      String motorName,
-      Recorder recorder,
-      Runnable onSuccess,
-      Consumer<String> onError) {
+      String motorName, Recorder recorder, Runnable onSuccess, Consumer<String> onError) {
     super(
         () -> {
           try {

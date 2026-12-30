@@ -11,68 +11,92 @@ import static edu.wpi.first.units.Units.Seconds;
 import static edu.wpi.first.units.Units.Volts;
 
 import edu.wpi.first.wpilibj.DriverStation;
-import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
+import edu.wpi.first.wpilibj.Relay;
 import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.SequentialCommandGroup;
 import frc.robot.commands.StoreDataCommand;
 import frc.robot.commands.VoltageDataPointCommand;
 import frc.robot.subsystems.Monitor.Monitor;
+import frc.robot.subsystems.MotorTesterNetworkTables;
 import frc.robot.subsystems.MotorUnderTest.Motor;
 import frc.robot.subsystems.MotorUnderTest.MotorIOHardware;
 import frc.robot.subsystems.Recorder.Recorder;
-import frc.robot.subsystems.MotorTesterNetworkTables;
 import java.util.function.Function;
 
 public class RobotContainer {
-  private static final String MOTOR_NAME_KEY = "Motor Name";
   private Motor motor;
   private Monitor monitor;
   private final MotorIOHardware motorIO;
   private Recorder recorder = new Recorder();
-  private final MotorTesterNetworkTables motorTesterNetworkTables =
-      new MotorTesterNetworkTables();
+  private final MotorTesterNetworkTables motorTesterNetworkTables = new MotorTesterNetworkTables();
+  private Command activeTest;
 
   private final double EndVoltageRangeUnloaded = 12.0;
   private final double EndVoltageRangeLoaded = 7.0;
   private final double VoltageStep = 1.0;
 
   public RobotContainer() {
-    SmartDashboard.setDefaultString(MOTOR_NAME_KEY, "");
     motorIO = new MotorIOHardware();
     motor = new Motor(motorIO);
     monitor = new Monitor(motorIO::getSimRotorVelocityRadPerSec);
   }
 
-  public Command getAutonomousCommand() {
-    return createNamedTest(
-        SmartDashboard.getString(MOTOR_NAME_KEY, ""), this::createAutonomousCommand);
-  }
-
   public void periodic() {
-    if (motorTesterNetworkTables.hasStartCommand()) {
-      motorTesterNetworkTables.setRunning();
+    motorTesterNetworkTables.updateRobotState();
+    if (!DriverStation.isAutonomousEnabled()) {
+      cancelActiveTest();
+    }
+    String requestId = motorTesterNetworkTables.takeStartRequestId();
+    if (!requestId.isEmpty()) {
+      if (!DriverStation.isAutonomousEnabled()) {
+        motorTesterNetworkTables.setError("Robot code must be enabled in autonomous mode");
+        return;
+      }
+      if (activeTest != null && activeTest.isScheduled()) {
+        DriverStation.reportWarning("A motor test is already running", false);
+        return;
+      }
       Command command =
-          createNamedTest(motorTesterNetworkTables.getMotorName(), this::createAutonomousCommand);
+          createNamedTest(
+              motorTesterNetworkTables.getMotorName(),
+              name -> createAutonomousCommand(name, requestId));
       if (command == null) {
         motorTesterNetworkTables.setError("Enter a valid motor name");
       } else {
-        edu.wpi.first.wpilibj2.command.CommandScheduler.getInstance().schedule(command);
+        motorTesterNetworkTables.setRunning();
+        activeTest =
+            command.finallyDo(
+                interrupted -> {
+                  if (interrupted) {
+                    motor.io.stop();
+                    motor.relay.set(Relay.Value.kOff);
+                    motorTesterNetworkTables.setError("Motor test interrupted");
+                  }
+                });
+        CommandScheduler.getInstance().schedule(activeTest);
       }
     }
+  }
+
+  public void cancelActiveTest() {
+    if (activeTest != null && activeTest.isScheduled()) {
+      activeTest.cancel();
+    }
+    activeTest = null;
   }
 
   static Command createNamedTest(String input, Function<String, Command> testFactory) {
     String name = input.strip();
     if (!Recorder.isValidMotorName(name)) {
-      DriverStation.reportWarning(
-          "Motor test skipped: enter a valid Motor Name in Elastic.", false);
+      DriverStation.reportWarning("Motor test skipped: enter a valid motor name.", false);
       return null;
     }
     return testFactory.apply(name);
   }
 
-  private Command createAutonomousCommand(String motorName) {
+  private Command createAutonomousCommand(String motorName, String requestId) {
     SequentialCommandGroup seq = new SequentialCommandGroup();
 
     seq.addCommands(
@@ -83,26 +107,37 @@ public class RobotContainer {
             }));
     seq.addCommands(Commands.runOnce(recorder::clear, recorder));
     seq.addCommands(motor.setLoad(false));
-    addVoltageDataPoints(seq, EndVoltageRangeUnloaded);
+    int totalSteps = stepCount(EndVoltageRangeUnloaded) + stepCount(EndVoltageRangeLoaded);
+    addVoltageDataPoints(seq, EndVoltageRangeUnloaded, false, 0, totalSteps);
 
     seq.addCommands(motor.setLoad(true));
-    addVoltageDataPoints(seq, EndVoltageRangeLoaded);
+    addVoltageDataPoints(
+        seq, EndVoltageRangeLoaded, true, stepCount(EndVoltageRangeUnloaded), totalSteps);
 
+    seq.addCommands(motor.setLoad(false));
     seq.addCommands(
         new StoreDataCommand(
             motorName,
             recorder,
-            () -> motorTesterNetworkTables.setComplete(recorder),
+            () -> motorTesterNetworkTables.setComplete(requestId, recorder),
             motorTesterNetworkTables::setError));
 
     return seq;
   }
 
-  private void addVoltageDataPoints(SequentialCommandGroup seq, double end) {
-    for (double voltage = 0.0; voltage <= end; voltage += VoltageStep) {
+  private int stepCount(double end) {
+    return (int) Math.floor(end / VoltageStep) + 1;
+  }
+
+  private void addVoltageDataPoints(
+      SequentialCommandGroup seq, double end, boolean loaded, int stepsBefore, int totalSteps) {
+    for (int i = 0; i < stepCount(end); i++) {
+      double volts = i * VoltageStep;
+      int percent = 100 * (stepsBefore + i) / totalSteps;
       seq.addCommands(
+          Commands.runOnce(() -> motorTesterNetworkTables.setProgress(volts, loaded, percent)),
           new VoltageDataPointCommand(
-              Volts.of(voltage), Seconds.of(3), Seconds.of(3), motor, monitor, recorder));
+              Volts.of(volts), Seconds.of(3), Seconds.of(3), motor, monitor, recorder));
     }
   }
 }

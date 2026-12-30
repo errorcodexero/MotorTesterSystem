@@ -1,6 +1,48 @@
-# MotorTesterApp
+# Motor Tester
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.2.
+
+## XeroConnect server URL
+
+The Electron app uses the deployed service at `https://www.xeroconnect.org`.
+To test against a local server, change `XEROCONNECT_URL` in `electron/main.ts`
+to `http://127.0.0.1:3000` and rebuild.
+
+Requests use Electron's `net.fetch` because `www.xeroconnect.org` does not send
+its intermediate certificate, which Node's `fetch` rejects.
+
+## NetworkTables connection
+
+Use **File > Connect to Simulator** for `127.0.0.1`, or **File > Connect to
+Robot** for `172.22.11.2`. The connection status appears in the app.
+Choosing an option starts a
+connection attempt and the app retries if the target is unavailable, including
+after the robot code restarts. The app does not reconnect on its own after the
+app itself is restarted; choose a File menu option again. While connected, the
+app re-reads the status every 3 seconds.
+
+In AdvantageScope the status is available as `/MotorTester/Status` (live) and
+`/AdvantageKit/RealOutputs/MotorTester/Status` (also recorded in logs).
+The roboRIO publishes `/MotorTester/Status` as `disabled`, `teleop`,
+`autonomous`, `running`, or `complete`. Test mode is treated as disabled.
+Start Test requires a connection and either `autonomous` or `complete`.
+The app publishes `start:<unique request ID>` to `/MotorTester/Command` and
+accepts `/MotorTester/Result` only when its first string matches that request. A
+matching result confirms completion even if a later state overtakes `complete`
+in transit; the remaining strings are the CSV rows, which the app uploads.
+`/MotorTester/CsvRows` also contains the CSV rows without the request ID.
+While a test runs, `/MotorTester/Progress` holds the voltage step and load state,
+for example `3.0 V, load`, and `/MotorTester/Percent` holds the percentage of
+voltage steps completed. The app displays both with a progress bar.
+
+## Debugging in VS Code
+
+Open either the `mt` or `app` folder in VS Code and select **Motor Tester:
+Electron main and renderer** from Run and Debug. F5 builds both processes with source maps, then
+launches Electron and attaches to the renderer. The individual main and
+renderer configurations are also available; start the main configuration
+before attaching the renderer. Install the app dependencies first with
+`npm install` in `app`.
 
 ## Development server
 
