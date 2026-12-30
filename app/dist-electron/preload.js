@@ -20,4 +20,3 @@ electron_1.contextBridge.exposeInMainWorld('motorTester', {
         return () => electron_1.ipcRenderer.removeListener('nt:status', listener);
     },
 });
-//# sourceMappingURL=preload.js.map

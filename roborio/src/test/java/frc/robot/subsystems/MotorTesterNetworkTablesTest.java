@@ -36,6 +36,9 @@ class MotorTesterNetworkTablesTest {
       Recorder recorder = new Recorder();
       try {
         assertEquals("disabled", status.get());
+        assertEquals(
+            "1.0",
+            instance.getStringTopic("/MotorTester/ProtocolVersion").subscribe("missing").get());
         command.set("start:request-1");
         assertEquals("request-1", table.takeStartRequestId());
         assertEquals("", table.takeStartRequestId());

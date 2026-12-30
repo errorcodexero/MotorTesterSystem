@@ -23,8 +23,12 @@ import org.littletonrobotics.junction.Logger;
 public class MotorTesterNetworkTables {
   public static final String TABLE = "/MotorTester";
 
+  /** Protocol version shared with the Electron app; bump the major for incompatible changes. */
+  public static final String PROTOCOL_VERSION = "1.0";
+
   private final StringSubscriber command;
   private final StringSubscriber motorName;
+  private final StringPublisher protocolVersion;
   private final StringPublisher status;
   private final StringPublisher error;
   private final StringPublisher progress;
@@ -50,6 +54,8 @@ public class MotorTesterNetworkTables {
     percent = table.getIntegerTopic("Percent").publish();
     csvRows = table.getStringArrayTopic("CsvRows").publish();
     result = table.getStringArrayTopic("Result").publish();
+    protocolVersion = table.getStringTopic("ProtocolVersion").publish();
+    protocolVersion.set(PROTOCOL_VERSION);
     status.set(currentState);
     error.set("");
     progress.set(currentProgress);

@@ -6,7 +6,7 @@ describe('App', () => {
   let connectionListener: (connection: { address: string; connected: boolean }) => void;
   let statusListener: (status: {
     state: string; error: string; csvRows: string[]; requestId?: string;
-    progress?: string; percent?: number;
+    progress?: string; percent?: number; protocol?: string;
   }) => void;
   const login = vi.fn(async (_email: string, _password: string) => ({ user: {} }));
   const startTest = vi.fn(async (_motorName: string, _requestId: string) => {});
@@ -28,6 +28,7 @@ describe('App', () => {
         onStatus: (callback: typeof statusListener) => {
           statusListener = (status) => callback({
             ...status,
+            protocol: status.protocol ?? 'ok',
             requestId: status.requestId ?? startTest.mock.lastCall?.[1] ?? '',
           });
           return () => {};
@@ -125,6 +126,30 @@ describe('App', () => {
     expect(progress()).toBeUndefined();
   });
 
+  it('shows a test tab warning until the robot code reports a supported protocol version', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    await fixture.componentInstance.login();
+    statusListener({ state: 'disabled', error: '', csvRows: [], protocol: 'missing' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.version-alert')).toBeNull();
+    connectionListener({ address: '127.0.0.1', connected: true });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.version-alert').textContent)
+      .toContain('Robo RIO code is loaded');
+    expect(fixture.nativeElement.querySelector('.tabs')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('#test-motor-panel .version-alert')).not.toBeNull();
+
+    statusListener({ state: 'disabled', error: '', csvRows: [], protocol: 'newer' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.version-alert').textContent)
+      .toContain('New version of the application');
+
+    statusListener({ state: 'disabled', error: '', csvRows: [], protocol: 'ok' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.version-alert')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.tabs')).not.toBeNull();
+  });
   it('asks for a new motor when none are available', async () => {
     listMotors.mockResolvedValueOnce([]);
     const fixture = TestBed.createComponent(App);
@@ -188,7 +213,7 @@ describe('App', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     const title = fixture.nativeElement.querySelector('h1') as HTMLElement;
-    expect(title.textContent).toContain('(Not Connected)');
+    expect(title.textContent).toContain('(Not Connected To Robo Rio)');
     connectionListener({ address: '127.0.0.1', connected: true });
     fixture.detectChanges();
     expect(title.textContent).toContain('(Connected - Simulator)');
@@ -197,7 +222,7 @@ describe('App', () => {
     expect(title.textContent).toContain('(Connected - Robo RIO)');
     connectionListener({ address: '172.22.11.2', connected: false });
     fixture.detectChanges();
-    expect(title.textContent).toContain('(Not Connected)');
+    expect(title.textContent).toContain('(Not Connected To Robo Rio)');
   });
 
   it('only enables starting a test when the robot is in enabled autonomous mode', async () => {

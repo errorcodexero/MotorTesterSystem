@@ -22,6 +22,8 @@ class Nt4Client {
     lastReceived = 0;
     serverOffset = 0;
     pollSubscription = 0;
+    nextRefreshSubscription = 1_000_000;
+    refreshSubscriptions = new Map();
     retry;
     poller;
     constructor(url, subscriptions, publications, polledTopic, listener) {
@@ -39,6 +41,16 @@ class Nt4Client {
             throw new Error('NetworkTables is not connected');
         const timestamp = Date.now() * 1000 + this.serverOffset;
         this.socket.send((0, msgpack_1.encode)([pubuid, timestamp, STRING, value]));
+    }
+    refresh(topic) {
+        if (this.socket?.readyState !== WebSocket.OPEN)
+            return;
+        const previous = this.refreshSubscriptions.get(topic);
+        if (previous)
+            this.sendText('unsubscribe', { subuid: previous });
+        const subuid = ++this.nextRefreshSubscription;
+        this.refreshSubscriptions.set(topic, subuid);
+        this.sendText('subscribe', { topics: [topic], subuid, options: {} });
     }
     close() {
         this.closed = true;
@@ -80,6 +92,7 @@ class Nt4Client {
         this.socket = undefined;
         socket?.close();
         this.topics.clear();
+        this.refreshSubscriptions.clear();
         if (this.connected) {
             this.connected = false;
             this.listener.connection(false);
@@ -141,4 +154,3 @@ class Nt4Client {
     }
 }
 exports.Nt4Client = Nt4Client;
-//# sourceMappingURL=nt4.js.map

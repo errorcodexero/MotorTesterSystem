@@ -70,16 +70,36 @@ function broadcast(channel, value) {
             window.webContents.send(channel, value);
     }
 }
-function createWindow() {
+const SIMULATOR_ADDRESS = '127.0.0.1';
+const ROBOT_ADDRESS = '172.22.11.2';
+function connectTo(address) {
+    networkTables.connect(address);
+    buildMenu();
+}
+function buildMenu() {
+    const address = networkTables.getConnection().address;
     electron_1.Menu.setApplicationMenu(electron_1.Menu.buildFromTemplate([
         {
             label: 'File',
             submenu: [
-                { label: 'Connect to Simulator', click: () => networkTables.connect('127.0.0.1') },
-                { label: 'Connect to Robot', click: () => networkTables.connect('172.22.11.2') },
+                {
+                    label: 'Connect to Simulator',
+                    type: 'radio',
+                    checked: address === SIMULATOR_ADDRESS,
+                    click: () => connectTo(SIMULATOR_ADDRESS),
+                },
+                {
+                    label: 'Connect to Robot',
+                    type: 'radio',
+                    checked: address === ROBOT_ADDRESS,
+                    click: () => connectTo(ROBOT_ADDRESS),
+                },
             ],
         },
     ]));
+}
+function createWindow() {
+    connectTo(ROBOT_ADDRESS);
     const window = new electron_1.BrowserWindow({
         width: 1100,
         height: 760,
@@ -136,4 +156,3 @@ electron_1.ipcMain.handle('nt:start', (_event, motorName, requestId) => {
 });
 electron_1.ipcMain.handle('nt:get-status', () => networkTables.getStatus());
 electron_1.ipcMain.handle('nt:get-connection', () => networkTables.getConnection());
-//# sourceMappingURL=main.js.map

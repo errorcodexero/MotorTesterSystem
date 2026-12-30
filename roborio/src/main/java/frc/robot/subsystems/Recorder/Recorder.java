@@ -10,10 +10,8 @@ package frc.robot.subsystems.Recorder;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import java.io.BufferedWriter;
 import java.io.IOException;
-import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -44,25 +42,6 @@ public class Recorder extends SubsystemBase {
     try (BufferedWriter out = Files.newBufferedWriter(path)) {
       writeData(out);
     }
-  }
-
-  /** Writes a new numbered CSV without overwriting existing results. */
-  public synchronized Path storeUniqueData(Path directory, String motorName) throws IOException {
-    if (!isValidMotorName(motorName)) {
-      throw new IllegalArgumentException("Invalid motor name");
-    }
-    Files.createDirectories(directory);
-    for (long number = 1; number > 0; number++) {
-      Path path = directory.resolve(motorName + "-" + number + ".csv");
-      try (BufferedWriter out =
-          Files.newBufferedWriter(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
-        writeData(out);
-        return path;
-      } catch (FileAlreadyExistsException e) {
-        // Try the next number.
-      }
-    }
-    throw new IOException("No available output file number");
   }
 
   public static boolean isValidMotorName(String name) {

@@ -155,3 +155,17 @@ button:disabled {
 .message {
   font-weight: 700;
 }
+
+.version-alert {
+  border: 3px solid #b00020;
+  text-align: center;
+}
+
+.version-alert h2 {
+  color: #b00020;
+  font-size: 2rem;
+}
+
+.version-alert p {
+  font-size: 1.25rem;
+}

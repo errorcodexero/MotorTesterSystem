@@ -151,3 +151,27 @@ test('connects before the server starts, polls the status and recovers from a re
     await server?.stop();
   }
 });
+
+test('reports missing, supported and newer robot protocol versions and re-checks every second', async () => {
+  let listener;
+  const refreshed = [];
+  const service = new MotorTesterConnection(() => {}, () => {}, (_address, l) => {
+    listener = l;
+    return { setString() {}, close() {}, refresh: (topic) => refreshed.push(topic) };
+  });
+  service.connect('127.0.0.1');
+  listener.connection(true);
+  assert.equal(service.getStatus().protocol, 'missing');
+  await new Promise((resolve) => setTimeout(resolve, 1100));
+  assert.deepEqual(refreshed, ['/MotorTester/ProtocolVersion']);
+
+  listener.value('/MotorTester/ProtocolVersion', '1.0');
+  assert.equal(service.getStatus().protocol, 'ok');
+  listener.value('/MotorTester/ProtocolVersion', '1.1');
+  assert.equal(service.getStatus().protocol, 'newer');
+  listener.value('/MotorTester/ProtocolVersion', '0.9');
+  assert.equal(service.getStatus().protocol, 'ok');
+  listener.connection(false);
+  assert.equal(service.getStatus().protocol, 'missing');
+  service.dispose();
+});

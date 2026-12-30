@@ -16,6 +16,8 @@ export interface NtListener {
 export interface NtClient {
   setString(topic: string, value: string): void;
   close(): void;
+  /** Asks the server to send the current value of a topic again. */
+  refresh?(topic: string): void;
 }
 
 /** Minimal NetworkTables 4 client. Every (re)connection starts from a clean slate. */
@@ -27,6 +29,8 @@ export class Nt4Client implements NtClient {
   private lastReceived = 0;
   private serverOffset = 0;
   private pollSubscription = 0;
+  private nextRefreshSubscription = 1_000_000;
+  private readonly refreshSubscriptions = new Map<string, number>();
   private retry?: ReturnType<typeof setTimeout>;
   private readonly poller: ReturnType<typeof setInterval>;
 
@@ -46,6 +50,15 @@ export class Nt4Client implements NtClient {
     if (!this.connected || pubuid < 0) throw new Error('NetworkTables is not connected');
     const timestamp = Date.now() * 1000 + this.serverOffset;
     this.socket!.send(encode([pubuid, timestamp, STRING, value]));
+  }
+
+  refresh(topic: string): void {
+    if (this.socket?.readyState !== WebSocket.OPEN) return;
+    const previous = this.refreshSubscriptions.get(topic);
+    if (previous) this.sendText('unsubscribe', { subuid: previous });
+    const subuid = ++this.nextRefreshSubscription;
+    this.refreshSubscriptions.set(topic, subuid);
+    this.sendText('subscribe', { topics: [topic], subuid, options: {} });
   }
 
   close(): void {
@@ -86,6 +99,7 @@ export class Nt4Client implements NtClient {
     this.socket = undefined;
     socket?.close();
     this.topics.clear();
+    this.refreshSubscriptions.clear();
     if (this.connected) {
       this.connected = false;
       this.listener.connection(false);

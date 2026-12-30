@@ -2,7 +2,7 @@
   <h1>
     Motor Tester
     <span class="connection-status" [class.disconnected]="!connection().connected">({{
-      !connection().connected ? 'Not Connected' :
+      !connection().connected ? 'Not Connected To Robo Rio' :
       connection().address === '127.0.0.1' ? 'Connected - Simulator' : 'Connected - Robo RIO'
     }})</span>
   </h1>
@@ -53,6 +53,17 @@
 
     <section id="test-motor-panel" role="tabpanel" aria-labelledby="test-motor-tab"
       [hidden]="activeTab() !== 'test'">
+      @if (connection().connected && protocol() !== 'ok') {
+        <section class="card version-alert" role="alert">
+          @if (protocol() === 'newer') {
+            <h2>New version of the application needed</h2>
+            <p>The robot code uses a newer protocol than this application understands. Install a newer version of the Motor Tester application.</p>
+          } @else {
+            <h2>Motor tester robot code not found</h2>
+            <p>It does not look like the motor tester Robo RIO code is loaded. The robot code needs to be loaded before motors can be tested. Waiting for the robot code...</p>
+          }
+        </section>
+      }
       <div class="card">
         <h2>Test Motor</h2>
         <label for="known-motor">Known motor</label>
@@ -79,7 +90,7 @@
         }
         <button
           class="primary"
-          [disabled]="!motors().length || !connection().connected || (testStatus() !== 'autonomous' && testStatus() !== 'complete') || awaitingResult()"
+          [disabled]="!motors().length || !connection().connected || (testStatus() !== 'autonomous' && testStatus() !== 'complete') || protocol() !== 'ok' || awaitingResult()"
           (click)="startTest()">
           Start Test
         </button>

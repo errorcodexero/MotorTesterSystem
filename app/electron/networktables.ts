@@ -8,6 +8,24 @@ export interface TestStatus {
   requestId: string;
   progress: string;
   percent: number;
+  robotVersion: string;
+  protocol: ProtocolState;
+}
+
+/** Newest robot/app protocol version this app understands; older robot versions stay supported. */
+export const SUPPORTED_PROTOCOL_VERSION = '1.0';
+export const VERSION_CHECK_MS = 1000;
+
+export type ProtocolState = 'ok' | 'missing' | 'newer';
+
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff) return Math.sign(diff);
+  }
+  return 0;
 }
 
 export interface ConnectionStatus {
@@ -15,6 +33,7 @@ export interface ConnectionStatus {
   connected: boolean;
 }
 
+const VERSION = '/MotorTester/ProtocolVersion';
 const STATUS = '/MotorTester/Status';
 const ERROR = '/MotorTester/Error';
 const RESULT = '/MotorTester/Result';
@@ -27,10 +46,12 @@ const STATES = ['disabled', 'teleop', 'autonomous', 'running', 'complete'];
 export class MotorTesterConnection {
   private client?: NtClient;
   private connection: ConnectionStatus = { address: '', connected: false };
-  private status: TestStatus = {
+  private status: Omit<TestStatus, 'robotVersion' | 'protocol'> = {
     state: 'disabled', error: '', csvRows: [], requestId: '', progress: '', percent: 0,
   };
   private robotState = 'disabled';
+  private robotVersion = '';
+  private versionTimer?: ReturnType<typeof setInterval>;
   private readonly requestIds = new Map<string, string>();
 
   constructor(
@@ -39,7 +60,7 @@ export class MotorTesterConnection {
     private readonly createClient = (address: string, listener: NtListener): NtClient =>
       new Nt4Client(
         `ws://${address}:5810/nt/motor-tester`,
-        [ERROR, RESULT, PROGRESS, PERCENT],
+        [ERROR, RESULT, PROGRESS, PERCENT, VERSION],
         [COMMAND, MOTOR_NAME],
         STATUS,
         listener,
@@ -51,10 +72,22 @@ export class MotorTesterConnection {
   }
 
   getStatus(): TestStatus {
-    return { ...this.status, csvRows: [...this.status.csvRows] };
+    return {
+      ...this.status,
+      csvRows: [...this.status.csvRows],
+      robotVersion: this.robotVersion,
+      protocol: this.protocolState(),
+    };
+  }
+
+  private protocolState(): ProtocolState {
+    if (!this.robotVersion) return 'missing';
+    return compareVersions(this.robotVersion, SUPPORTED_PROTOCOL_VERSION) > 0 ? 'newer' : 'ok';
   }
 
   dispose(): void {
+    clearInterval(this.versionTimer);
+    this.versionTimer = undefined;
     this.client?.close();
     this.client = undefined;
   }
@@ -66,6 +99,7 @@ export class MotorTesterConnection {
 
     this.dispose();
     this.robotState = 'disabled';
+    this.robotVersion = '';
     this.status = {
       state: 'disabled', error: '', csvRows: [], requestId: '', progress: '', percent: 0,
     };
@@ -79,6 +113,7 @@ export class MotorTesterConnection {
         this.connection = { address, connected };
         if (!connected) {
           this.robotState = 'disabled';
+          this.robotVersion = '';
           this.updateStatus({ state: 'disabled', progress: '', percent: 0 });
         }
         this.onConnection(this.getConnection());
@@ -88,6 +123,10 @@ export class MotorTesterConnection {
       },
     });
     this.client = client;
+    // Until the robot publishes its protocol version, ask for it every second.
+    this.versionTimer = setInterval(() => {
+      if (this.connection.connected && !this.robotVersion) client.refresh?.(VERSION);
+    }, VERSION_CHECK_MS);
   }
 
   start(motorName: string, requestId: string = randomUUID()): void {
@@ -108,7 +147,10 @@ export class MotorTesterConnection {
   }
 
   private receive(topic: string, value: unknown): void {
-    if (topic === STATUS) {
+    if (topic === VERSION) {
+      this.robotVersion = String(value ?? '').trim();
+      this.updateStatus({});
+    } else if (topic === STATUS) {
       this.robotState = STATES.includes(value as string) ? (value as string) : 'disabled';
       this.updateStatus({ state: this.robotState });
     } else if (topic === PROGRESS) {

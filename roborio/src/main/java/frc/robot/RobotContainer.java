@@ -16,7 +16,6 @@ import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import edu.wpi.first.wpilibj2.command.Commands;
 import edu.wpi.first.wpilibj2.command.SequentialCommandGroup;
-import frc.robot.commands.StoreDataCommand;
 import frc.robot.commands.VoltageDataPointCommand;
 import frc.robot.subsystems.Monitor.Monitor;
 import frc.robot.subsystems.MotorTesterNetworkTables;
@@ -116,11 +115,7 @@ public class RobotContainer {
 
     seq.addCommands(motor.setLoad(false));
     seq.addCommands(
-        new StoreDataCommand(
-            motorName,
-            recorder,
-            () -> motorTesterNetworkTables.setComplete(requestId, recorder),
-            motorTesterNetworkTables::setError));
+        Commands.runOnce(() -> motorTesterNetworkTables.setComplete(requestId, recorder)));
 
     return seq;
   }

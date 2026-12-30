@@ -16,7 +16,7 @@ declare global {
       startTest(motorName: string, requestId: string): Promise<void>;
       getStatus(): Promise<{
         state: string; error: string; csvRows: string[]; requestId: string;
-        progress: string; percent: number;
+        progress: string; percent: number; protocol: string; robotVersion: string;
       }>;
       onStatus(callback: (status: unknown) => void): () => void;
       getConnection(): Promise<RobotConnection>;
@@ -39,6 +39,7 @@ export class App {
   protected readonly testError = signal('');
   protected readonly testProgress = signal('');
   protected readonly testPercent = signal(0);
+  protected readonly protocol = signal('ok');
   protected readonly csvRows = signal<string[]>([]);
   protected readonly newMotorName = signal('');
   protected readonly submitting = signal(false);
@@ -63,8 +64,9 @@ export class App {
     window.motorTester.onStatus((value) => {
       const next = value as {
         state: string; error: string; csvRows: string[]; requestId: string;
-        progress?: string; percent?: number;
+        progress?: string; percent?: number; protocol?: string;
       };
+      this.protocol.set(next.protocol ?? 'ok');
       this.testStatus.set(next.state);
       this.testProgress.set(next.progress ?? '');
       this.testPercent.set(next.percent ?? 0);
