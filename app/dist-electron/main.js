@@ -35,6 +35,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 const electron_1 = require("electron");
 const path = __importStar(require("node:path"));
+const deploy_1 = require("./deploy");
 const networktables_1 = require("./networktables");
 const XEROCONNECT_URL = 'https://www.xeroconnect.org';
 let accessToken = '';
@@ -72,6 +73,28 @@ function broadcast(channel, value) {
 }
 const SIMULATOR_ADDRESS = '127.0.0.1';
 const ROBOT_ADDRESS = '172.22.11.2';
+const deployer = new deploy_1.RobotDeployer(() => networkTables.getConnection(), ROBOT_ADDRESS, (0, deploy_1.robotJarPath)(electron_1.app.isPackaged, electron_1.app.getAppPath(), electron_1.app.getPath('exe'), process.env.PORTABLE_EXECUTABLE_DIR));
+async function deployRobotCode() {
+    try {
+        await deployer.deploy();
+        await electron_1.dialog.showMessageBox({
+            type: 'info',
+            title: 'Deploy Robot Code',
+            message: 'Robot code deployed.',
+            detail: 'Restart the robot program to run the new code.',
+        });
+    }
+    catch (error) {
+        await electron_1.dialog.showMessageBox({
+            type: error instanceof deploy_1.RobotConnectionRequiredError ? 'info' : 'error',
+            title: 'Deploy Robot Code',
+            message: error instanceof deploy_1.RobotConnectionRequiredError
+                ? error.message
+                : 'Robot code deployment failed.',
+            detail: error instanceof deploy_1.RobotConnectionRequiredError ? undefined : String(error),
+        });
+    }
+}
 function connectTo(address) {
     networkTables.connect(address);
     buildMenu();
@@ -94,6 +117,11 @@ function buildMenu() {
                     checked: address === ROBOT_ADDRESS,
                     click: () => connectTo(ROBOT_ADDRESS),
                 },
+                { type: 'separator' },
+                {
+                    label: 'Deploy Robot Code',
+                    click: () => { void deployRobotCode(); },
+                },
             ],
         },
     ]));
@@ -103,6 +131,7 @@ function createWindow() {
     const window = new electron_1.BrowserWindow({
         width: 1100,
         height: 760,
+        title: `XeroTest (protocol ${networktables_1.SUPPORTED_PROTOCOL_VERSION})`,
         icon: path.join(electron_1.app.getAppPath(), 'public', process.platform === 'win32' ? 'motor-tester.ico' : 'motor-tester.png'),
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
@@ -110,6 +139,7 @@ function createWindow() {
             nodeIntegration: false,
         },
     });
+    window.on('page-title-updated', (event) => event.preventDefault());
     const devUrl = process.argv.includes('--dev')
         ? 'http://localhost:4200'
         : `file://${path.join(__dirname, '..', 'dist', 'motor-tester-app', 'browser', 'index.html')}`;

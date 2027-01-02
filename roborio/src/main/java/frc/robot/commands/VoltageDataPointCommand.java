@@ -7,6 +7,7 @@
 
 package frc.robot.commands;
 
+import static edu.wpi.first.units.Units.Amps;
 import static edu.wpi.first.units.Units.Celsius;
 import static edu.wpi.first.units.Units.RotationsPerSecond;
 import static edu.wpi.first.units.Units.Seconds;
@@ -64,6 +65,8 @@ public class VoltageDataPointCommand extends Command {
     samples.put("motorVoltage", new ArrayList<>());
     samples.put("motorVelocityRPS", new ArrayList<>());
     samples.put("motorTemperatureC", new ArrayList<>());
+    samples.put("motorStatorCurrentAmps", new ArrayList<>());
+    samples.put("motorSupplyCurrentAmps", new ArrayList<>());
     addRequirements(motor);
   }
 
@@ -94,6 +97,8 @@ public class VoltageDataPointCommand extends Command {
       addSample("motorVoltage", motor.inputs.outputVoltage.in(Volts));
       addSample("motorVelocityRPS", motor.inputs.velocity.in(RotationsPerSecond));
       addSample("motorTemperatureC", motor.inputs.deviceTemp.in(Celsius));
+      addSample("motorStatorCurrentAmps", motor.inputs.statorCurrent.in(Amps));
+      addSample("motorSupplyCurrentAmps", motor.inputs.supplyCurrent.in(Amps));
     }
   }
 

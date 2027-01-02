@@ -11,6 +11,12 @@ to `http://127.0.0.1:3000` and rebuild.
 Requests use Electron's `net.fetch` because `www.xeroconnect.org` does not send
 its intermediate certificate, which Node's `fetch` rejects.
 
+## Versions
+
+The app version is `version` in `package.json`; Electron packaging and the
+installer build use it. It is independent of the supported NetworkTables
+protocol version shown in the window title.
+
 ## NetworkTables connection
 
 Use **File > Connect to Simulator** for `127.0.0.1`, or **File > Connect to
@@ -34,6 +40,19 @@ in transit; the remaining strings are the CSV rows, which the app uploads.
 While a test runs, `/MotorTester/Progress` holds the voltage step and load state,
 for example `3.0 V, load`, and `/MotorTester/Percent` holds the percentage of
 voltage steps completed. The app displays both with a progress bar.
+
+## Deploy robot code
+
+Choose **File > Deploy Robot Code** while connected to the roboRIO. The
+installed app uses `roborio.jar` beside `motor-tester.exe`; in development it
+uses `roborio/build/libs/roborio.jar`. It copies the JAR and updates the
+roboRIO's normal and debug startup commands. Restart the robot program to run it.
+
+OpenSSH `scp` and `ssh` must be available on PATH. The app uses the `lvuser`
+account without an interactive password, accepts a previously unknown SSH host
+key on first connection, and rejects changed keys. The roboRIO must already have
+the WPILib JRE and native libraries needed by this robot project; this action
+does not install them.
 
 ## Debugging in VS Code
 

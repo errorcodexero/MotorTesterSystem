@@ -7,6 +7,7 @@
 
 package frc.robot.commands;
 
+import static edu.wpi.first.units.Units.Amps;
 import static edu.wpi.first.units.Units.Celsius;
 import static edu.wpi.first.units.Units.Milliseconds;
 import static edu.wpi.first.units.Units.RotationsPerSecond;
@@ -91,7 +92,8 @@ class VoltageDataPointCommandTest {
     assertEquals(6.0, io.voltage.in(Volts), 1e-9);
     setMeasurements(99);
     command.execute();
-    SimHooks.stepTiming(1.0);
+    // Sample just inside the window rather than at a floating-point timer boundary.
+    SimHooks.stepTiming(1.01);
     for (double value : new double[] {1, 2, 4, 9}) {
       setMeasurements(value);
       command.execute();
@@ -110,6 +112,12 @@ class VoltageDataPointCommandTest {
     assertEquals(8.0, row.get("motorVoltageAverage"), 1e-9);
     assertEquals(6.0, row.get("motorVelocityRPSMedian"), 1e-9);
     assertEquals(4.0 * Math.sqrt(9.5), row.get("motorTemperatureCStandardDeviation"), 1e-9);
+    assertEquals(12.0, row.get("motorStatorCurrentAmpsAverage"), 1e-9);
+    assertEquals(9.0, row.get("motorStatorCurrentAmpsMedian"), 1e-9);
+    assertEquals(3.0 * Math.sqrt(9.5), row.get("motorStatorCurrentAmpsStandardDeviation"), 1e-9);
+    assertEquals(20.0, row.get("motorSupplyCurrentAmpsAverage"), 1e-9);
+    assertEquals(15.0, row.get("motorSupplyCurrentAmpsMedian"), 1e-9);
+    assertEquals(5.0 * Math.sqrt(9.5), row.get("motorSupplyCurrentAmpsStandardDeviation"), 1e-9);
   }
 
   @Test
@@ -124,17 +132,21 @@ class VoltageDataPointCommandTest {
     command.initialize();
     setMeasurements(3);
     monitor.voltage = null;
+    motor.inputs.statorCurrent = Amps.of(Double.NaN);
+    motor.inputs.supplyCurrent = Amps.of(Double.POSITIVE_INFINITY);
     command.execute();
     SimHooks.stepTiming(0.05);
     setMeasurements(5);
     command.execute();
-    SimHooks.stepTiming(0.05);
+    SimHooks.stepTiming(0.051);
     command.execute();
     command.end(false);
     Map<String, Double> row = row();
     assertEquals(5.0, row.get("monitorVoltageAverage"), 1e-9);
     assertEquals(8.0, row.get("motorVoltageMedian"), 1e-9);
     assertEquals(2.0, row.get("motorVoltageStandardDeviation"), 1e-9);
+    assertEquals(15.0, row.get("motorStatorCurrentAmpsAverage"), 1e-9);
+    assertEquals(25.0, row.get("motorSupplyCurrentAmpsAverage"), 1e-9);
   }
 
   @Test
@@ -158,6 +170,8 @@ class VoltageDataPointCommandTest {
     assertTrue(command.isFinished());
     command.end(false);
     assertTrue(Double.isNaN(row().get("motorVoltageAverage")));
+    assertTrue(Double.isNaN(row().get("motorStatorCurrentAmpsAverage")));
+    assertTrue(Double.isNaN(row().get("motorSupplyCurrentAmpsAverage")));
   }
 
   private void setMeasurements(double value) {
@@ -165,12 +179,15 @@ class VoltageDataPointCommandTest {
     motor.inputs.outputVoltage = Volts.of(value * 2);
     motor.inputs.velocity = RotationsPerSecond.of(value * 2);
     motor.inputs.deviceTemp = Celsius.of(value * 4);
+    motor.inputs.statorCurrent = Amps.of(value * 3);
+    motor.inputs.supplyCurrent = Amps.of(value * 5);
   }
 
   private Map<String, Double> row() throws IOException {
     Path path = tempDir.resolve("data.csv");
     recorder.storeData(path.toString());
     List<String> lines = Files.readAllLines(path);
+    assertEquals(lines, recorder.getCsvLines());
     assertEquals(2, lines.size());
     String[] columns = lines.get(0).split(",");
     String[] values = lines.get(1).split(",");

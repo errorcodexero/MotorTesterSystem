@@ -1,6 +1,7 @@
-import { app, BrowserWindow, ipcMain, Menu, net } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, net } from 'electron';
 import * as path from 'node:path';
-import { MotorTesterConnection } from './networktables';
+import { RobotConnectionRequiredError, RobotDeployer, robotJarPath } from './deploy';
+import { MotorTesterConnection, SUPPORTED_PROTOCOL_VERSION } from './networktables';
 
 interface ApiMotor {
   id?: number | string;
@@ -50,6 +51,37 @@ function broadcast(channel: string, value: unknown) {
 
 const SIMULATOR_ADDRESS = '127.0.0.1';
 const ROBOT_ADDRESS = '172.22.11.2';
+const deployer = new RobotDeployer(
+  () => networkTables.getConnection(),
+  ROBOT_ADDRESS,
+  robotJarPath(
+    app.isPackaged,
+    app.getAppPath(),
+    app.getPath('exe'),
+    process.env.PORTABLE_EXECUTABLE_DIR,
+  ),
+);
+
+async function deployRobotCode() {
+  try {
+    await deployer.deploy();
+    await dialog.showMessageBox({
+      type: 'info',
+      title: 'Deploy Robot Code',
+      message: 'Robot code deployed.',
+      detail: 'Restart the robot program to run the new code.',
+    });
+  } catch (error) {
+    await dialog.showMessageBox({
+      type: error instanceof RobotConnectionRequiredError ? 'info' : 'error',
+      title: 'Deploy Robot Code',
+      message: error instanceof RobotConnectionRequiredError
+        ? error.message
+        : 'Robot code deployment failed.',
+      detail: error instanceof RobotConnectionRequiredError ? undefined : String(error),
+    });
+  }
+}
 
 function connectTo(address: string) {
   networkTables.connect(address);
@@ -74,6 +106,11 @@ function buildMenu() {
           checked: address === ROBOT_ADDRESS,
           click: () => connectTo(ROBOT_ADDRESS),
         },
+        { type: 'separator' },
+        {
+          label: 'Deploy Robot Code',
+          click: () => { void deployRobotCode(); },
+        },
       ],
     },
   ]));
@@ -83,6 +120,7 @@ function createWindow() {
   const window = new BrowserWindow({
     width: 1100,
     height: 760,
+    title: `XeroTest (protocol ${SUPPORTED_PROTOCOL_VERSION})`,
     icon: path.join(
       app.getAppPath(),
       'public',
@@ -95,6 +133,7 @@ function createWindow() {
     },
   });
 
+  window.on('page-title-updated', (event) => event.preventDefault());
   const devUrl = process.argv.includes('--dev')
     ? 'http://localhost:4200'
     : `file://${path.join(__dirname, '..', 'dist', 'motor-tester-app', 'browser', 'index.html')}`;

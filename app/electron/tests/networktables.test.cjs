@@ -5,7 +5,7 @@ const { Nt4Client, POLL_MS } = require('../../dist-electron/nt4');
 const { WebSocketServer } = require('ws');
 const { decodeMulti, encode } = require('@msgpack/msgpack');
 
-test('switches targets, isolates updates and routes starts to the selected connection', () => {
+test('switches targets, isolates updates and routes starts to the selected connection', (t) => {
   const clients = new Map();
   const statuses = [];
   const service = new MotorTesterConnection(
@@ -24,6 +24,7 @@ test('switches targets, isolates updates and routes starts to the selected conne
       return client;
     },
   );
+  t.after(() => service.dispose());
 
   service.connect('127.0.0.1');
   const simulator = clients.get('127.0.0.1');
